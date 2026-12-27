@@ -1,0 +1,14 @@
+# Required on main.
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  pr:
+    name: PR
+    uses: Grofeno/.github/.github/workflows/pr-check.yml@6fecb235458b4d9292f210536f988026f6ee90ce
