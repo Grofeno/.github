@@ -1,0 +1,19 @@
+name: Task
+description: A piece of work that is not a feature or a bug
+type: Task
+labels: ["needs-triage"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: The work to do, and what it is for
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A result someone can check
+    validations:
+      required: true

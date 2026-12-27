@@ -1,0 +1,33 @@
+name: Spike
+description: A question to answer before committing to a solution
+type: Spike
+labels: ["needs-triage"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What we need to find out, and which decision depends on it
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Look at
+      description: Optional. Options or sources to check.
+    validations:
+      required: false
+  - type: input
+    id: timebox
+    attributes:
+      label: Time box
+      description: When to stop, even without a full answer
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Usually a written recommendation
+    validations:
+      required: true
