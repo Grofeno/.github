@@ -1,0 +1,16 @@
+# Local hooks for this repository and every repository that loads them as a remote.
+# Needs lefthook and gitleaks. Run "lefthook install" once per clone.
+pre-commit:
+  commands:
+    secrets:
+      run: gitleaks git --pre-commit --staged --redact
+
+commit-msg:
+  scripts:
+    message.sh:
+      runner: sh
+
+pre-push:
+  scripts:
+    branch.sh:
+      runner: sh

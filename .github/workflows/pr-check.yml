@@ -1,6 +1,6 @@
 # Reusable pull request checks. Call it from a repository's checks.yml on:
 #   pull_request: { types: [opened, edited, reopened, synchronize] }
-# The format rules match scripts/check-format.sh in the project template.
+# The title and branch patterns are in .lefthook/, which local hooks load too.
 name: PR check
 
 on:
@@ -15,6 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Without these values, checkout would silently fetch the caller's repository instead.
+      - name: Require this workflow's own commit
+        env:
+          SOURCE: ${{ job.workflow_repository }}@${{ job.workflow_sha }}
+        run: '[[ $SOURCE =~ ^.+/.+@[0-9a-f]{40}$ ]]'
+
+      - name: Get the shared format scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: .lefthook
+          persist-credentials: false
+
       - name: Check title, branch and description
         shell: bash
         env:
@@ -27,16 +41,14 @@ jobs:
           failed=0
           fail() { echo "::error::$1"; failed=1; }
 
-          types='feat|fix|docs|refactor|test|perf|build|ci|chore'
-          title_re="^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*$"
-          branch_re="^($types)/(([A-Z][A-Z0-9]*-)?[0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$"
-
-          [[ $TITLE =~ $title_re ]] ||
-            fail "Title must be 'type(scope): description', for example 'fix(api): handle empty input'. Types: ${types//|/, }. Edit the title."
+          if ! out=$(STRICT=1 sh .lefthook/commit-msg/message.sh <(printf '%s\n' "$TITLE")); then
+            fail "Title: $out"
+          fi
 
           if [[ $AUTHOR_TYPE != Bot ]]; then
-            [[ $BRANCH =~ $branch_re ]] ||
-              fail "Branch must be 'type/short-name', with the issue number if there is one: 'feat/12-export-csv', 'docs/fix-typo'. Rename it and open a new pull request."
+            if ! out=$(sh .lefthook/pre-push/branch.sh); then
+              fail "${out%%$'\n'*}. Rename it and open a new pull request."
+            fi
 
             # Drop carriage returns and HTML comments, so template hints do not count as content.
             body=$(printf '%s\n' "$BODY" | tr -d '\r' | awk '
