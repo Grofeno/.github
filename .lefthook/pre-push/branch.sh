@@ -5,7 +5,8 @@
 
 name=${BRANCH:-$(git branch --show-current)}
 case $name in
-  '' | main) exit 0 ;;
+  '' | main | develop) exit 0 ;;
+  hotfix/?*) exit 0 ;;
 esac
 printf '%s\n' "$name" | grep -qE "^($types)/(([A-Z][A-Z0-9]*-)?[0-9]+-)?[a-z0-9]+(-[a-z0-9]+)*$" && exit 0
 echo "Branch must be 'type/short-name', for example 'feat/12-export-csv' or 'docs/fix-typo'. Types: $types"

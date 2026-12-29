@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Stands in for gh in the tests. Answers come from files in $FAKE_GITHUB, never from the network.
+# Writes are logged to writes.log and saved, so a second read sees them.
+# shellcheck disable=SC2016  # $body belongs to jq, not to the shell
+set -euo pipefail
+
+[ "$1" = api ] || { echo "fake gh: unexpected command $1" >&2; exit 1; }
+shift
+method=GET path='' slurp=0 paginate=0
+while [ $# -gt 0 ]; do
+  case $1 in
+    --method) method=$2; shift ;;
+    --input) shift ;;
+    --slurp) slurp=1 ;;
+    --paginate) paginate=1 ;;
+    *) path=${1%%\?*} ;;
+  esac
+  shift
+done
+file=$FAKE_GITHUB/$path.json
+
+not_found() { echo '{"message":"Not Found","status":"404"}'; echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }
+merge() { # merge FILTER: rewrites the file at $file, with the request as $body
+  local old='{}'
+  [ ! -f "$file" ] || old=$(cat "$file")
+  mkdir -p "$(dirname "$file")"
+  jq -c --argjson body "$body" "$1" <<<"$old" >"$file"
+}
+
+if [ "$method" = GET ]; then
+  echo "$path" >>"$FAKE_GITHUB/reads.log"
+  if [ -f "$FAKE_GITHUB/$path.fail" ]; then echo 'gh: Server Error (HTTP 500)' >&2; exit 1; fi
+  [ ! -f "$FAKE_GITHUB/$path.empty" ] || exit 0
+  if [[ $path == orgs/*/selected-actions ]] && [ "$(jq -r .allowed_actions "${file%/selected-actions.json}.json")" != selected ]; then
+    echo 'gh: All actions and workflows are allowed (Conflict)' >&2; exit 1
+  fi
+  [ -f "$file" ] || not_found
+  page2=$FAKE_GITHUB/$path.page2
+  if [ "$slurp" = 0 ]; then cat "$file"
+  elif [ "$paginate" = 1 ] && [ -f "$page2" ]; then jq -cs . "$file" "$page2"
+  else jq -c '[.]' "$file"; fi
+  exit 0
+fi
+
+body=$(cat)
+echo "$method $path $(jq -c . <<<"$body")" >>"$FAKE_GITHUB/writes.log"
+if [ -f "$FAKE_GITHUB/$path.refuse" ]; then echo 'gh: Validation Failed (HTTP 422)' >&2; exit 1; fi
+if [ -f "$FAKE_GITHUB/$path.ignore" ]; then exit 0; fi
+repo=$(cut -d/ -f1-3 <<<"$path")
+case "$method $path" in
+  'POST '*/git/refs)
+    file=$FAKE_GITHUB/$repo/git/ref/$(jq -r '.ref | ltrimstr("refs/")' <<<"$body").json
+    merge '{object: {sha: $body.sha}}' ;;
+  'POST '*/rulesets)
+    id=$((RANDOM + 1000))
+    file=$FAKE_GITHUB/$path.json; [ -f "$file" ] || { mkdir -p "$(dirname "$file")"; echo '[]' >"$file"; }
+    merge ". + [{id: $id, name: \$body.name}]"
+    file=$FAKE_GITHUB/$path/$id.json; merge '$body' ;;
+  'POST '*/labels) merge '. + [$body]' ;;
+  'PATCH '*/labels/*)
+    name=$(jq -r .new_name <<<"$body")
+    file=$FAKE_GITHUB/$repo/labels.json
+    merge "map(if (.name | ascii_downcase) == (\"$name\" | ascii_downcase) then {name: \$body.new_name, color: \$body.color, description: \$body.description} else . end)" ;;
+  'PUT orgs/'*/teams/*/repos/*)
+    slug=$(cut -d/ -f4 <<<"$path")
+    file=$FAKE_GITHUB/repos/$(cut -d/ -f6-7 <<<"$path")/teams.json
+    merge "map(select(.slug != \"$slug\")) + [{slug: \"$slug\", permission: \$body.permission}]" ;;
+  'POST '*/deployment-branch-policies)
+    [ -f "$file" ] || { mkdir -p "$(dirname "$file")"; echo '{"branch_policies":[]}' >"$file"; }
+    merge ".branch_policies += [\$body + {id: $((RANDOM + 1000))}]" ;;
+  'DELETE '*/deployment-branch-policies/*)
+    id=${path##*/}; file=$FAKE_GITHUB/${path%/*}.json
+    merge ".branch_policies |= map(select(.id != $id))" ;;
+  'PATCH '*/code-scanning/default-setup) # turned on by the pretend sleep, a moment later
+    ;;
+  'PUT '*/environments/*)
+    merge '{
+      can_admins_bypass: (if has("can_admins_bypass") then .can_admins_bypass else true end),
+      deployment_branch_policy: $body.deployment_branch_policy,
+      protection_rules: (if ($body.reviewers | length) == 0 then [] else [{
+        type: "required_reviewers", prevent_self_review: $body.prevent_self_review,
+        reviewers: [$body.reviewers[] | {type, reviewer: {id, slug: (if .id == 7 then "admins" else "others" end)}}]}] end)}'
+    [ -f "$FAKE_GITHUB/$path/deployment-branch-policies.json" ] || {
+      mkdir -p "$FAKE_GITHUB/$path"; echo '{"branch_policies":[]}' >"$FAKE_GITHUB/$path/deployment-branch-policies.json"; } ;;
+  'PUT '* | 'PATCH '*) merge '. * $body' ;;
+  *) echo "fake gh: $method $path is not supported" >&2; exit 1 ;;
+esac
