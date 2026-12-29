@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Replaces sleep in the tests: no waiting, and CodeQL finishes turning on unless a .stuck file exists.
+set -euo pipefail
+shopt -s dotglob   # so repos/Grofeno/.github is found
+echo "SLEEP" >>"$FAKE_GITHUB/writes.log"
+for file in "$FAKE_GITHUB"/repos/*/*/code-scanning/default-setup.json; do
+  [ -f "${file%.json}.stuck" ] || echo '{"state":"configured"}' >"$file"
+done

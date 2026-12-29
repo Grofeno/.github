@@ -10,7 +10,7 @@ Thanks for helping. These rules apply to every repository in this organization u
 
 ## Make a change
 1. Fork the repository, or create a branch if you have access.
-2. Name the branch `type/short-name`, with the issue number if there is one: `feat/12-export-csv`, `docs/fix-typo`.
+2. Start from `develop`, and name the branch `type/short-name`, with the issue number if there is one: `feat/12-export-csv`, `docs/fix-typo`.
 3. Keep it small: one purpose per pull request.
 4. Add or update tests and docs.
 5. Write commits as [Conventional Commits](https://www.conventionalcommits.org): `type(scope): description`.
@@ -18,10 +18,14 @@ Thanks for helping. These rules apply to every repository in this organization u
 Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`. Add `!` for a breaking change.
 
 ## Open a pull request
-- Use the same format for the title. It becomes the commit on `main`.
+- Use the same format for the title. It becomes the commit on `develop`.
 - Fill in every section of the template. Link the issue if there is one.
 - All required checks must pass, and all conversations must be resolved.
-- Changes are squash merged.
+- Changes are squash merged into `develop`.
+- Commits must be signed.
+
+## Release
+Maintainers open a pull request from `develop` to `main` titled `chore: release X`, fill in the template and use a merge commit. An urgent fix starts as `hotfix/name` from `main`; afterwards, merge `main` back into `develop`.
 
 ## Reviews
 Reviewers look at correctness, security, tests and readability. Comments that start with `nit:` are optional.

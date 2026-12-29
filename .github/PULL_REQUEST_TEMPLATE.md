@@ -1,4 +1,4 @@
-<!-- Title: type(scope): description. It becomes the commit on main. -->
+<!-- Title: type(scope): description. It becomes the commit on develop. -->
 
 ## What and why
 <!-- What changes, and what problem it solves. -->
